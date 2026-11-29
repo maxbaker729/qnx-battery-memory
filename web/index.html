@@ -132,13 +132,15 @@ function show(s) {
     $("assume").textContent = "";
   } else {
     const m = s.months_to_eol;
-    $("service").textContent = m < 1 ? "Service due now" : `≈ ${fmt(m, m < 10 ? 1 : 0)} months until service`;
+    $("service").textContent = m <= 0 ? "Service due now"
+      : m < 1 ? "Service due within a month"
+      : `≈ ${fmt(m, m < 10 ? 1 : 0)} months until service`;
     $("assume").textContent = `Assumes ${s.cycles_per_month} charge cycles a month.`;
   }
   $("warning").style.display = s.status === "DRIFT" ? "block" : "none";
   $("reason").textContent = s.reason ? s.reason.charAt(0).toUpperCase() + s.reason.slice(1) : "";
   $("v").textContent = fmt(s.latest.volts, 2);
-  $("a").textContent = fmt(s.latest.amps, 2);
+  $("a").textContent = fmt(Math.abs(s.latest.amps) < 0.005 ? 0 : s.latest.amps, 2);
   $("t").textContent = `${fmt(s.latest.temp_c, 1)}°`;
   $("c").textContent = s.latest.cycle;
   const g = s.guard;

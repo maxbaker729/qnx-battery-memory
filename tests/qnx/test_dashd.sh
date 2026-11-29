@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Task 11: the driver screen answers on the Mac's localhost:8000 while the
+# Task 11: the driver screen answers on the Mac's localhost:8080 while the
 # pipeline runs, with every key the page needs.
 set -uo pipefail
 source "$(dirname "$0")/lib.sh"
@@ -8,8 +8,8 @@ setup
 start_bg
 "$QNX" sh "cd /tmp/bm && slay -f dashd >/dev/null 2>&1; nohup ./dashd </dev/null > dashd.log 2>&1 &"
 sleep 8
-page=$(curl -s --max-time 5 http://localhost:8000/)
-api=$(curl -s --max-time 5 http://localhost:8000/api/state)
+page=$(curl -s --max-time 5 http://localhost:8080/)
+api=$(curl -s --max-time 5 http://localhost:8080/api/state)
 stop_run >/dev/null
 "$QNX" sh "slay -f dashd >/dev/null 2>&1; true"
 echo "$api" | head -c 400; echo

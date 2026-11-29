@@ -1,5 +1,5 @@
-/* dashd: the driver's screen. A tiny HTTP/1.0 server on port 8000 (QEMU
- * forwards it to the Mac's localhost:8000). It only reads the shared status
+/* dashd: the driver's screen. A tiny HTTP/1.0 server on port 8080 (QEMU
+ * forwards it to the Mac's localhost:8080). It only reads the shared status
  * block, so a slow browser can never slow the guard.
  *   GET /            the page (web/index.html, built in)
  *   GET /api/state   the latest status as JSON */
@@ -17,7 +17,7 @@
 #include "ring.h"
 #include "state.h"
 
-#define PORT 8000
+#define PORT 8080
 
 static const char *status_name(int s) {
     return s == MODEL_OK ? "OK" : s == MODEL_DRIFT ? "DRIFT" : "LEARNING";
