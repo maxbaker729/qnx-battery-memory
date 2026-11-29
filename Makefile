@@ -13,7 +13,7 @@ export SDKROOT
 endif
 
 CFLAGS  ?= -std=c11 -Wall -Wextra -Werror -O1 -g -Isrc/core -Itests
-LDLIBS  ?= -lm
+LDLIBS  ?= -lm -lsqlite3
 
 # Python tests use the project venv (has scipy) when it exists.
 PYTHON     ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
