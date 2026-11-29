@@ -85,6 +85,8 @@ TEST(cycle_matches_sql) {
     add_cycle(1, 3600000ull, -2.0f, 3000, 24, 31);
     add_cycle(2, 20 * 3600000ull, -1.0f, 5000, 23, 27);
     add_cycle(3, 40 * 3600000ull, -4.0f, 1200, 25, 40);
+    add_cycle(4, 60 * 3600000ull, -2.0f, 600, 25, 30);
+    add(nrows ? rows[nrows - 1].t_ms + 7200000ull : 0, 4, PHASE_DISCHARGE, -2.0f, 30);  /* a hole */
     struct cycle_summary c[8];
     size_t n = 0;
     cycles_summarize(rows, nrows, c, 8, &n);
@@ -119,7 +121,26 @@ TEST(cycle_matches_sql) {
         CHECK(sqlite3_column_int(q, 4) == c[i].complete);
         i++;
     }
-    CHECK(i == n && n == 4);
+    CHECK(i == n && n == 5);
+    CHECK(c[4].complete == 0);
     sqlite3_finalize(q);
     sqlite3_close(db);
+}
+
+TEST(cycle_with_a_hole_is_incomplete) {
+    /* readings lost mid-discharge (ring drops) leave a hole: the capacity
+     * would read low, so the cycle must not count as complete */
+    nrows = 0;
+    add_cycle(1, 0, -2.0f, 3600, 25, 30);
+    for (size_t i = 0; i < nrows; i++)  /* cut 20 minutes out of the discharge */
+        if (rows[i].phase == PHASE_DISCHARGE && rows[i].t_ms > 3600000ull + 600000 &&
+            rows[i].t_ms < 3600000ull + 1800000)
+            rows[i].cycle = 99;
+    size_t k = 0;
+    for (size_t i = 0; i < nrows; i++) if (rows[i].cycle != 99) rows[k++] = rows[i];
+    nrows = k;
+    struct cycle_summary s[2];
+    size_t n = 0;
+    cycles_summarize(rows, nrows, s, 2, &n);
+    CHECK(n == 1 && s[0].complete == 0);
 }

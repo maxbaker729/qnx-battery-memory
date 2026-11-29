@@ -11,7 +11,7 @@ early, while a top-priority safety guard never misses its deadline.**
 | Runs on | QNX SDP 8.0, QEMU `virt` aarch64le guest (QNX's own QEMU target) |
 | Toolchain | `qcc -Vgcc_ntoaarch64le` (GCC 12.2.0), from a linux/amd64 container |
 | Data | NASA PCoE Battery Data Set, 34 real lithium-ion cells (not in this repo; fetched from NASA) |
-| Companion entry | [DuckDB on QNX 8.0](../duckdb-qnx) — the analytics database this product stores its history in |
+| Companion entry | [DuckDB on QNX 8.0](../duckdb-qnx) — the analytics database ported for this; its storage backend passes the same tests on QNX, while the live pipeline still runs on SQLite |
 | Tools | C11, QNX message passing, SQLite (from the QNX SDK), DuckDB (ported), Python for the data converter. Code written test-first with Claude Code (Anthropic's AI coding assistant); every part reviewed and explained by Max Baker. |
 
 ## What it does
@@ -35,7 +35,7 @@ never make it late. This repo shows that with numbers.
 |---|---|
 | Five processes on SCHED_FIFO priorities (guard 50, feed 40, screen 15, recorder 12, learner 8) | `src/qnx/common.h` |
 | feed → guard by `MsgSend` on a **fixed-priority channel** (`_NTO_CHF_FIXED_PRIORITY`, `name_attach`), so a sender never lifts the guard's priority | `src/qnx/guard.c`, `src/qnx/feed.c` |
-| guard → recorder through a lock-free ring in `/dev/shmem` plus a pulse sent **at the recorder's own priority** | `src/core/ring.c`, `src/qnx/guard.c` |
+| guard → recorder through a lock-free ring in `/dev/shmem`; the recorder registers a pulse (`MsgRegisterEvent`) and the guard wakes it with `MsgDeliverEvent`, which never blocks — the guard never sends to a lower-priority process | `src/core/ring.c`, `src/qnx/guard.c`, `src/qnx/recorder.c` |
 | Reaction time from `ClockCycles()` and `SYSPAGE_ENTRY(qtime)->cycles_per_sec` | `src/qnx/common.c` |
 | Status shared with the screen through a seqlock in `/dev/shmem`, so the guard never waits for a reader | `src/qnx/state.c` |
 | Driver screen: a tiny HTTP server on the car computer | `src/qnx/dashd.c`, `web/index.html` |

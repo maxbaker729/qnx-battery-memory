@@ -11,6 +11,7 @@
 #include "guard_logic.h"
 #include "model.h"
 #include "reading.h"
+#include "seqlock.h"
 
 #define STATE_HIST 512
 
@@ -32,17 +33,22 @@ struct learner_part {
     uint64_t rounds;
 };
 
+#define STATE_MAGIC 0x42415453u  /* set once initialised */
+
 struct battery_state {
+    _Atomic uint32_t magic;
     _Atomic uint32_t g_seq;
     struct guard_part g;
     _Atomic uint32_t l_seq;
     struct learner_part l;
 };
 
+/* Map the status block; with create, initialise it only if it is new (a
+ * restarted guard must not wipe it under running readers). */
 struct battery_state *state_map(int create);
-void seq_begin(_Atomic uint32_t *seq);
-void seq_end(_Atomic uint32_t *seq);
-void state_read_guard(struct battery_state *, struct guard_part *out);
-void state_read_learner(struct battery_state *, struct learner_part *out);
+/* 0, or -EAGAIN if a writer seems stuck mid-write (it died): the caller
+ * shows the part as unavailable instead of hanging. */
+int state_read_guard(struct battery_state *, struct guard_part *out);
+int state_read_learner(struct battery_state *, struct learner_part *out);
 
 #endif

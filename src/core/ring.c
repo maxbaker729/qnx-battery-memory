@@ -9,8 +9,24 @@ ring *ring_init(void *mem, size_t cap) {
     memset(mem, 0, ring_bytes(cap));
     ring *q = mem;
     q->cap = cap;
+    atomic_store_explicit(&q->magic, RING_MAGIC, memory_order_release);  /* last: readers see cap */
     return q;
 }
+
+int ring_ready(const void *mem) {
+    const ring *q = mem;
+    return atomic_load_explicit(&((ring *)q)->magic, memory_order_acquire) == RING_MAGIC && q->cap > 0;
+}
+
+ring *ring_attach(void *mem, size_t cap) {
+    ring *q = mem;
+    if (ring_ready(mem) && q->cap == cap) return q;
+    return ring_init(mem, cap);
+}
+
+void ring_save_cursor(ring *q, uint64_t cursor) { atomic_store_explicit(&q->saved, cursor, memory_order_release); }
+
+uint64_t ring_saved_cursor(ring *q) { return atomic_load_explicit(&q->saved, memory_order_acquire); }
 
 /* One writer only (the guard). The slot's seq is cleared while it is being
  * written, so a reader never accepts a half-written entry. */

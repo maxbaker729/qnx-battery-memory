@@ -13,7 +13,7 @@ mid_run=$("$QNX" sh "[ -f /tmp/bm/feed.done ] && echo no || echo yes")
 "$QNX" sh "slay -f recorder; sleep 1; cd /tmp/bm; nohup ./recorder --db /tmp/bm/battery.db </dev/null > recorder2.log 2>&1 &"
 stop_run
 s=$(stat_json)
-check "second recorder skipped what was already stored" grep -q 'already stored' <<<"$LOGS"
+check "the restarted recorder stored the rest" [ "$(grep -cE '^recorder: stored [1-9]' <<<"$LOGS")" = 2 ]
 check "no reading stored twice or lost ($(count) of $(sent))" [ "$(count)" = "$(sent)" ]
 check "every cycle stored" [ "$("$QNX" sh "/tmp/bm/bmstat --max-cycle /tmp/bm/battery.db")" = "$LAST" ]
 check "guard missed no deadline" [ "$(json "$s" 'd["guard"]["misses"]')" = 0 ]

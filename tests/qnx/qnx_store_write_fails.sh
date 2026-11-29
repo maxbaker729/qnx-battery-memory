@@ -8,7 +8,8 @@ setup
 start_bg
 sleep 5
 mid_run=$("$QNX" sh "[ -f /tmp/bm/feed.done ] && echo no || echo yes")
-"$QNX" sh "dd if=/dev/zero of=/data/fill bs=1048576 count=200 >/dev/null 2>&1; df -h /data | tail -1"
+# fill every last block (dd stops when the disk is full)
+"$QNX" sh "dd if=/dev/zero of=/data/fill bs=1048576 count=100000 >/dev/null 2>&1; df -h /data | tail -1"
 sleep 3
 "$QNX" sh "rm -f /data/fill"
 stop_run

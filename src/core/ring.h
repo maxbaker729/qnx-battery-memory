@@ -17,9 +17,13 @@ struct ring_slot {
     struct reading r;
 };
 
+#define RING_MAGIC 0x52494e4742415431ull  /* "RINGBAT1": set once initialised */
+
 typedef struct ring {
+    _Atomic uint64_t magic;
     uint64_t cap;
     _Atomic uint64_t head;   /* entries ever pushed */
+    _Atomic uint64_t saved;  /* the main reader's saved position (the recorder) */
     _Atomic uint64_t drops;  /* entries a reader missed because they were overwritten */
     struct ring_slot slots[];
 } ring;
@@ -27,6 +31,16 @@ typedef struct ring {
 /* Bytes needed for a ring of `cap` entries. */
 size_t ring_bytes(size_t cap);
 ring *ring_init(void *mem, size_t cap);
+/* Use the ring already in `mem` if it is initialised for `cap`; otherwise
+ * initialise it. A restarted writer must not wipe a ring readers are using. */
+ring *ring_attach(void *mem, size_t cap);
+/* 1 once the writer has initialised the ring in `mem` (readers wait for it). */
+int ring_ready(const void *mem);
+/* The main reader saves the position up to which it has stored everything;
+ * restarted, it resumes there, and what was overwritten meanwhile counts as
+ * dropped (ring_read's fell-behind path). */
+void ring_save_cursor(ring *, uint64_t cursor);
+uint64_t ring_saved_cursor(ring *);
 void ring_push(ring *, const struct reading *);
 /* Read the entry at *cursor and advance it. Returns 0, or -EAGAIN when
  * there is nothing new. A reader that fell behind is moved to the oldest

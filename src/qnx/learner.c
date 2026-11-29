@@ -5,6 +5,7 @@
  *           [--load normal|heavy]
  * --load heavy adds a full re-analysis of the whole history every round
  * (a window-function scan of every reading): the overload proof's load. */
+#include <errno.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -53,6 +54,7 @@ int main(int argc, char **argv) {
     }
     store_t *s = store_open(db, backend);
     if (!st || !s) { fprintf(stderr, "learner: cannot start\n"); return 1; }
+    seq_writer_recover(&st->l_seq);  /* if a previous learner died mid-write */
 
     struct sigaction sa = {.sa_handler = on_term};
     sigaction(SIGTERM, &sa, NULL);
@@ -63,13 +65,17 @@ int main(int argc, char **argv) {
     model_init(&m, &cfg);
     static struct cycle_summary cs[MAX_CYCLES];
     static struct learner_part mine;  /* built here, published with the seqlock */
+    mine.model.status = MODEL_LEARNING;
+    mine.model.health_pct = mine.model.months_to_eol = -1;
     uint32_t next = 1;
 
     while (!stop) {
         double t0 = now_ms();
         uint32_t latest = store_max_cycle(s);  /* still being written */
         size_t n = 0;
-        if (latest > next && store_query_cycles(s, next, cs, MAX_CYCLES, &n) >= 0) {
+        /* -ENOSPC still returns the first MAX_CYCLES: use them, catch up next round */
+        int rc = latest > next ? store_query_cycles(s, next, cs, MAX_CYCLES, &n) : -1;
+        if (rc == 0 || rc == -ENOSPC) {
             for (size_t i = 0; i < n && cs[i].cycle < latest; i++) {
                 mine.model = model_update(&m, &cs[i]);
                 if (cs[i].complete) remember(&mine, &cs[i]);

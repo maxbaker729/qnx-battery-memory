@@ -16,7 +16,9 @@ struct cycle_summary {
     float capacity_ah;        /* charge delivered while discharging */
     float temp_rise_per_amp;  /* (max - start temp) / mean |amps|, discharge only */
     float charge_minutes;     /* first to last charging sample */
-    uint8_t complete;         /* 1 if the cycle has both a charge and a discharge */
+    uint8_t complete;         /* 1 if it has a charge and a discharge, and no hole:
+                                 no two discharge readings more than
+                                 CYCLE_MAX_GAP_MS apart (readings were lost) */
 };
 
 /* Summarise readings (sorted by t_ms) into one summary per cycle, in order.

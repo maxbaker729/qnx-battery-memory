@@ -26,6 +26,10 @@ while [ $# -gt 0 ]; do
 done
 cd $DIR || exit 1
 slay -f guard recorder learner feed dashd >/dev/null 2>&1
+sleep 1
+# A new run starts with fresh shared memory. (A guard restarted on its own,
+# outside this script, keeps the ring and the status block on purpose.)
+rm -f /dev/shmem/battery.ring /dev/shmem/battery.state
 [ $KEEPDB = 1 ] || rm -f "$DB" "$DB-wal" "$DB-shm"
 rm -f feed.log feed.done
 

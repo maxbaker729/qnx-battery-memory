@@ -12,7 +12,8 @@
 "  SELECT cycle, t_ms, phase, amps, temp_c," \
 "    LAG(t_ms) OVER (PARTITION BY cycle ORDER BY t_ms) AS prev_t," \
 "    LAG(amps) OVER (PARTITION BY cycle ORDER BY t_ms) AS prev_a," \
-"    FIRST_VALUE(temp_c) OVER (PARTITION BY cycle, phase ORDER BY t_ms) AS first_temp" \
+"    FIRST_VALUE(temp_c) OVER (PARTITION BY cycle, phase ORDER BY t_ms) AS first_temp," \
+"    LAG(t_ms) OVER (PARTITION BY cycle, phase ORDER BY t_ms) AS prev_same" \
 "  FROM readings WHERE cycle >= ?" \
 ") " \
 "SELECT cycle," \
@@ -26,7 +27,9 @@
 "  COALESCE((MAX(CASE WHEN phase = 1 THEN t_ms END)" \
 "           - MIN(CASE WHEN phase = 1 THEN t_ms END)) / 60000.0, 0) AS charge_minutes," \
 "  CASE WHEN SUM(CASE WHEN phase = 1 THEN 1 ELSE 0 END) > 0" \
-"        AND SUM(CASE WHEN phase = 2 THEN 1 ELSE 0 END) > 0 THEN 1 ELSE 0 END AS complete " \
+"        AND SUM(CASE WHEN phase = 2 THEN 1 ELSE 0 END) > 0" \
+"        AND SUM(CASE WHEN phase = 2 AND t_ms - prev_same > 60000 THEN 1 ELSE 0 END) = 0" \
+"       THEN 1 ELSE 0 END AS complete " \
 "FROM r GROUP BY cycle ORDER BY cycle"
 
 #endif

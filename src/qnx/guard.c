@@ -1,7 +1,8 @@
 /* guard: checks every reading against hard limits within a deadline.
  * Top priority. Receives readings from feed by MsgSend, records its own
  * reaction time, hands each reading to the recorder through the shared ring,
- * and never touches storage.
+ * and never touches storage. It never sends a message to a lower-priority
+ * process: the recorder is woken with MsgDeliverEvent, which cannot block.
  *   guard [--prio 50]      (the overload proof's "unprotected" run uses 8) */
 #include <errno.h>
 #include <signal.h>
@@ -22,10 +23,11 @@ int main(int argc, char **argv) {
     int prio = atoi(opt(argc, argv, "--prio", "50"));
     if (set_fifo_priority(prio) != 0) { fprintf(stderr, "guard: cannot run at priority %d\n", prio); return 1; }
 
-    ring *q = shm_map(RING_SHM, ring_bytes(RING_CAP), 1);
+    void *ring_mem = shm_map(RING_SHM, ring_bytes(RING_CAP), 1);
     struct battery_state *st = state_map(1);
-    if (!q || !st) { perror("guard: shared memory"); return 1; }
-    ring_init(q, RING_CAP);
+    if (!ring_mem || !st) { perror("guard: shared memory"); return 1; }
+    ring *q = ring_attach(ring_mem, RING_CAP);  /* a restarted guard keeps the ring */
+    seq_writer_recover(&st->g_seq);             /* if a previous guard died mid-write */
 
     /* Fixed priority: the guard runs at its own priority, never at the
      * priority of whoever sends to it. */
@@ -39,16 +41,19 @@ int main(int argc, char **argv) {
     sigaction(SIGINT, &sa, NULL);
 
     struct limits lim = limits_default();
-    int rec_coid = -1;
+    rcvid_t rec_rcvid = 0;  /* the recorder that registered its wake-up event */
+    struct sigevent rec_ev;
     uint64_t n = 0;
     union {
         uint16_t type;
         struct _pulse pulse;
         struct msg_reading m;
+        struct msg_register reg;
     } msg;
 
     while (!stop) {
-        int rcvid = MsgReceive(att->chid, &msg, sizeof msg, NULL);
+        struct _msg_info info;
+        rcvid_t rcvid = MsgReceive(att->chid, &msg, sizeof msg, &info);
         if (rcvid == -1) {
             if (errno == EINTR) continue;
             perror("guard: MsgReceive");
@@ -59,7 +64,13 @@ int main(int argc, char **argv) {
             continue;
         }
         if (msg.type == _IO_CONNECT) { MsgReply(rcvid, EOK, NULL, 0); continue; }  /* name_open */
-        if (msg.type != MSG_READING) { MsgError(rcvid, ENOSYS); continue; }
+        if (msg.type == MSG_REGISTER && (size_t)info.msglen >= sizeof msg.reg) {
+            rec_ev = msg.reg.ev;  /* kept, with its rcvid, for MsgDeliverEvent */
+            rec_rcvid = rcvid;
+            MsgReply(rcvid, EOK, NULL, 0);
+            continue;
+        }
+        if (msg.type != MSG_READING || (size_t)info.msglen < sizeof msg.m) { MsgError(rcvid, EINVAL); continue; }
 
         enum guard_action a = guard_check(&lim, &msg.m.r);
         uint32_t us = cycles_to_us(msg.m.sent_cycles, ClockCycles());
@@ -76,19 +87,14 @@ int main(int argc, char **argv) {
         struct msg_reply rep = {a};
         MsgReply(rcvid, EOK, &rep, sizeof rep);
 
-        /* Wake the recorder every 32 readings, at the recorder's own
-         * priority (a pulse otherwise carries the sender's). */
-        if (rec_coid < 0 && n % 1024 == 0) rec_coid = name_open(NAME_RECORDER, 0);
-        if (rec_coid >= 0 && n % 32 == 0 &&
-            MsgSendPulse(rec_coid, PRIO_RECORDER, PULSE_NEW_READINGS, 0) == -1) {
-            name_close(rec_coid);
-            rec_coid = -1;
-        }
+        /* Wake the recorder every 32 readings. MsgDeliverEvent never blocks;
+         * the pulse carries the priority the recorder chose (its own). */
+        if (rec_rcvid && n % 32 == 0 && MsgDeliverEvent(rec_rcvid, &rec_ev) == -1)
+            rec_rcvid = 0;  /* the recorder is gone; a new one will register */
         n++;
     }
 
-    struct guard_part g;
-    state_read_guard(st, &g);
+    struct guard_part g = st->g;  /* the only writer: no lock needed */
     fprintf(stderr, "guard: %llu readings, %llu missed deadlines, max %u us, p99 %u us, %llu alerts, prio %d\n",
             (unsigned long long)g.lat.n, (unsigned long long)g.lat.misses, g.lat.max_us,
             latency_p99_us(&g.lat), (unsigned long long)g.alerts, prio);

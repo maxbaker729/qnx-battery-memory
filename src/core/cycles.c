@@ -14,6 +14,8 @@ struct acc {
     size_t n_discharge;
     uint64_t charge_first, charge_last;
     int has_charge;
+    uint64_t last_discharge_t;  /* for the hole check */
+    int hole;
 };
 
 static struct cycle_summary finish(uint32_t cycle, const struct acc *a) {
@@ -27,7 +29,7 @@ static struct cycle_summary finish(uint32_t cycle, const struct acc *a) {
     }
     if (a->has_charge)
         s.charge_minutes = (float)((a->charge_last - a->charge_first) / 60000.0);
-    s.complete = a->has_charge && a->n_discharge > 0;
+    s.complete = a->has_charge && a->n_discharge > 0 && !a->hole;
     return s;
 }
 
@@ -36,6 +38,11 @@ static void add(struct acc *a, const struct reading *prev, const struct reading 
         a->ah_ms += 0.5 * (drawn(r->amps) + drawn(prev->amps)) * (double)(r->t_ms - prev->t_ms);
 
     if (r->phase == PHASE_DISCHARGE) {
+        /* Readings missing mid-discharge would make capacity and heat read
+         * low. (Charge time is first-to-last, so gaps while charging, which
+         * NASA's own log has, do not matter.) */
+        if (a->n_discharge > 0 && r->t_ms - a->last_discharge_t > CYCLE_MAX_GAP_MS) a->hole = 1;
+        a->last_discharge_t = r->t_ms;
         if (a->n_discharge == 0) a->temp_start = a->temp_max = r->temp_c;
         a->temp_max = fmax(a->temp_max, r->temp_c);
         a->abs_amps_sum += fabs(r->amps);
