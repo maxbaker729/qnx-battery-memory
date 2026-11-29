@@ -29,3 +29,10 @@ everything works. Each line: what, where, why it matters to a judge.
 ## Demo
 - B0005 runs clean; B0038 has a real over-temperature event (to 70 °C) to
   show the guard firing.
+
+## QNX pipeline (Task 8)
+- Logs go to stderr files; QNX's slog2 would look more native to QNX judges.
+- The guest's /data disk is 63 MB; rebuild the image with a bigger data
+  partition (mkqnximage) for full-life replays with the history on disk.
+- feed compresses rests to 60 s: label the replay clock as "compressed time"
+  on screen.
