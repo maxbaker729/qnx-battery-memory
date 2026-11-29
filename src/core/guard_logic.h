@@ -36,5 +36,7 @@ struct latency_stats {
 };
 
 void latency_add(struct latency_stats *, uint32_t us, uint32_t deadline_us);
+/* Upper edge of the histogram bucket holding the 99th percentile; 0 if empty. */
+uint32_t latency_p99_us(const struct latency_stats *);
 
 #endif

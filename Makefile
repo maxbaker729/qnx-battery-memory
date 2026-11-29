@@ -27,16 +27,32 @@ TEST_BINS  := $(patsubst tests/%.c,build/host/%,$(TEST_SRC))
 .PHONY: test clean qnx
 
 # QNX build: runs inside the qnx-build container (tools/qnx.sh build).
+# Programs are src/qnx/<name>.c with a main(); the rest of src/qnx is shared.
 QCC      ?= qcc -Vgcc_ntoaarch64le
-QCFLAGS  ?= -std=gnu11 -Wall -Wextra -Werror -O2 -Isrc/core
-QNX_SRC  := $(wildcard src/qnx/*.c)
-QNX_BINS := $(patsubst src/qnx/%.c,build/qnx/%,$(QNX_SRC))
+QCFLAGS  ?= -std=gnu11 -Wall -Wextra -Werror -O2 -Isrc/core -Isrc/store -Isrc/qnx
+QNX_PROGS  := hello feed guard recorder learner bmstat
+QNX_SHARED := src/qnx/common.c src/qnx/state.c
+QNX_BINS   := $(addprefix build/qnx/,$(QNX_PROGS))
+# SQLite from the QNX SDK, linked in statically (the guest has no libsqlite3.so)
+QNX_SQLITE := $(QNX_TARGET)/aarch64le/usr/lib/libsqlite3-noicuS.a
 
-qnx: $(QNX_BINS)
+# The portable unit tests, cross-built to run on the guest too.
+QNX_TESTS := $(patsubst tests/%.c,build/qnx/%,$(TEST_SRC))
 
-build/qnx/%: src/qnx/%.c $(CORE_SRC)
+qnx: $(QNX_BINS) $(QNX_TESTS)
+
+build/qnx/test_%: tests/test_%.c $(CORE_SRC) $(STORE_SRC) tests/test.h
 	@mkdir -p build/qnx
-	$(QCC) $(QCFLAGS) -o $@ $< $(CORE_SRC) -lm
+	$(QCC) $(QCFLAGS) -Itests -Wl,-s -o $@ $< $(CORE_SRC) $(STORE_SRC) $(QNX_SQLITE) -lz -lm
+
+# Only the programs that keep or read the history link storage (and SQLite);
+# the guard and the feed stay small. -Wl,-s strips symbols: the guest disk is small.
+QNX_STORE_PROGS := recorder learner bmstat
+QNX_STORE_LIBS  := $(STORE_SRC) $(QNX_SQLITE) -lz
+
+build/qnx/%: src/qnx/%.c $(QNX_SHARED) $(CORE_SRC) $(STORE_SRC) $(wildcard src/qnx/*.h)
+	@mkdir -p build/qnx
+	$(QCC) $(QCFLAGS) -Wl,-s -o $@ $< $(QNX_SHARED) $(CORE_SRC) $(if $(filter $*,$(QNX_STORE_PROGS)),$(QNX_STORE_LIBS)) -lm
 
 test: $(TEST_BINS)
 	@status=0; for t in $(TEST_BINS); do echo "== $$t"; ./$$t || status=1; done; \

@@ -1,4 +1,6 @@
 #include <errno.h>
+#include <sqlite3.h>
+#include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/stat.h>
@@ -113,4 +115,25 @@ TEST(store_unknown_backend_is_null) {
     char p[128];
     tmp_path(p, sizeof p, "none");
     CHECK(store_open(p, "postgres") == NULL);
+}
+
+TEST(store_open_while_another_process_holds_the_lock) {
+    /* The recorder and the learner open the database at the same moment:
+     * one must not end up unable to write for the rest of the run. */
+    if (strcmp(backend(), "sqlite") != 0) return;
+    char p[128];
+    tmp_path(p, sizeof p, "locked");
+    sqlite3 *other;
+    sqlite3_open(p, &other);
+    sqlite3_exec(other, "BEGIN EXCLUSIVE", 0, 0, 0);
+    store_t *s = store_open(p, backend());  /* cannot create its table yet */
+    sqlite3_exec(other, "COMMIT", 0, 0, 0);
+    sqlite3_close(other);
+    CHECK(s != NULL);
+    if (!s) return;
+    size_t n = make_cycle(buf, 1, 0, -2.0f, 60);
+    CHECK(store_append(s, buf, n) == 0);
+    CHECK(store_max_cycle(s) == 1);
+    store_close(s);
+    rm_db(p);
 }

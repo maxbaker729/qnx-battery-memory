@@ -6,6 +6,7 @@
 #   tools/qnx.sh build              make qnx, inside the qnx-build container
 #   tools/qnx.sh run BIN [ARGS...]  copy BIN to the guest's /tmp and run it
 #   tools/qnx.sh sh 'CMD'           run a shell command on the guest
+#   tools/qnx.sh push FILE...       copy files to the guest's /tmp/bm
 #
 # The QEMU setup comes from github.com/evaaliya/qnx-macos-qemu (Apache-2.0),
 # cloned at ~/qnx-macos-qemu. The SSH key is a dedicated local-only key.
@@ -40,6 +41,11 @@ EOS
     shift 2
     scp "${SSH_OPTS[@]}" "$bin" "root@localhost:/tmp/$(basename "$bin")"
     ssh "${SSH_OPTS[@]/-P/-p}" root@localhost "/tmp/$(basename "$bin")" "$@"
+    ;;
+  push)
+    shift
+    ssh "${SSH_OPTS[@]/-P/-p}" root@localhost "mkdir -p /tmp/bm"
+    scp "${SSH_OPTS[@]}" "$@" root@localhost:/tmp/bm/
     ;;
   sh)
     shift

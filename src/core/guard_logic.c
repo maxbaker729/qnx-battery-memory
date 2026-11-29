@@ -38,3 +38,13 @@ void latency_add(struct latency_stats *s, uint32_t us, uint32_t deadline_us) {
     for (uint32_t v = us; v; v >>= 1) b++;
     s->hist[b < 64 ? b : 63]++;
 }
+
+uint32_t latency_p99_us(const struct latency_stats *s) {
+    if (s->n == 0) return 0;
+    uint64_t need = (s->n * 99 + 99) / 100, seen = 0;  /* ceil(0.99 n) */
+    for (unsigned b = 0; b < 64; b++) {
+        seen += s->hist[b];
+        if (seen >= need) return b == 0 ? 0 : (b >= 32 ? UINT32_MAX : (1u << b) - 1);
+    }
+    return UINT32_MAX;
+}

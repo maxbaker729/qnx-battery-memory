@@ -44,3 +44,14 @@ TEST(latency_miss_counted) {
     CHECK(s.hist[7] == 1);   /* 100 us: 64..127 */
     CHECK(s.hist[13] == 2);  /* 5000, 7000 us: 4096..8191 */
 }
+
+TEST(latency_p99_from_histogram) {
+    struct latency_stats s = {0};
+    for (int i = 0; i < 99; i++) latency_add(&s, 100, GUARD_DEADLINE_US);
+    latency_add(&s, 7000, GUARD_DEADLINE_US);
+    CHECK(latency_p99_us(&s) == 127);   /* 99 of 100 are in the 64..127 bucket */
+    latency_add(&s, 7000, GUARD_DEADLINE_US);
+    CHECK(latency_p99_us(&s) == 8191);  /* now only 98% are fast */
+    struct latency_stats empty = {0};
+    CHECK(latency_p99_us(&empty) == 0);
+}

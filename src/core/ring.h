@@ -1,7 +1,7 @@
 /* The shared ring between guard (one writer) and recorder/dashboard
  * (readers). Lives in caller-provided memory (QNX shared memory on the car).
- * The writer never blocks: when full it overwrites the oldest entry and
- * counts a drop. Each slot carries a sequence number so a slow reader can
+ * The writer never blocks: when full it overwrites the oldest entry. A reader
+ * that was overtaken counts what it missed as drops. Each slot carries a sequence number so a slow reader can
  * tell it was overtaken and skip to the oldest entry still valid. */
 #ifndef RING_H
 #define RING_H
@@ -20,7 +20,7 @@ struct ring_slot {
 typedef struct ring {
     uint64_t cap;
     _Atomic uint64_t head;   /* entries ever pushed */
-    _Atomic uint64_t drops;  /* entries overwritten before every reader saw them */
+    _Atomic uint64_t drops;  /* entries a reader missed because they were overwritten */
     struct ring_slot slots[];
 } ring;
 

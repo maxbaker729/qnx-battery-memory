@@ -17,7 +17,6 @@ ring *ring_init(void *mem, size_t cap) {
 void ring_push(ring *q, const struct reading *r) {
     uint64_t i = atomic_load_explicit(&q->head, memory_order_relaxed);
     struct ring_slot *s = &q->slots[i % q->cap];
-    if (i >= q->cap) atomic_fetch_add_explicit(&q->drops, 1, memory_order_relaxed);
     atomic_store_explicit(&s->seq, 0, memory_order_relaxed);
     atomic_thread_fence(memory_order_release);
     s->r = *r;
@@ -25,17 +24,25 @@ void ring_push(ring *q, const struct reading *r) {
     atomic_store_explicit(&q->head, i + 1, memory_order_release);
 }
 
+static void skip(ring *q, uint64_t *cursor) {
+    atomic_fetch_add_explicit(&q->drops, 1, memory_order_relaxed);
+    (*cursor)++;
+}
+
 int ring_read(ring *q, uint64_t *cursor, struct reading *out) {
     for (;;) {
         uint64_t head = atomic_load_explicit(&q->head, memory_order_acquire);
         if (*cursor >= head) return -EAGAIN;
-        if (head - *cursor > q->cap) *cursor = head - q->cap;  /* fell behind */
+        if (head - *cursor > q->cap) {  /* fell behind: these were overwritten */
+            atomic_fetch_add_explicit(&q->drops, head - q->cap - *cursor, memory_order_relaxed);
+            *cursor = head - q->cap;
+        }
         struct ring_slot *s = &q->slots[*cursor % q->cap];
         uint64_t seq = atomic_load_explicit(&s->seq, memory_order_acquire);
-        if (seq != *cursor + 1) { (*cursor)++; continue; }  /* overwritten: skip */
+        if (seq != *cursor + 1) { skip(q, cursor); continue; }  /* overwritten meanwhile */
         *out = s->r;
         atomic_thread_fence(memory_order_acquire);
-        if (atomic_load_explicit(&s->seq, memory_order_relaxed) != seq) { (*cursor)++; continue; }
+        if (atomic_load_explicit(&s->seq, memory_order_relaxed) != seq) { skip(q, cursor); continue; }
         (*cursor)++;
         return 0;
     }

@@ -25,8 +25,24 @@ TEST(ring_order) {
 
 TEST(ring_overflow_counts_drops_never_blocks) {
     ring *q = make(4);
-    for (uint64_t i = 0; i < 10; i++) { struct reading r = nth(i); ring_push(q, &r); }
-    CHECK(ring_drops(q) == 6);  /* 10 pushed into 4 slots */
+    uint64_t cur = 0;
+    for (uint64_t i = 0; i < 10; i++) { struct reading r = nth(i); ring_push(q, &r); }  /* never blocks */
+    struct reading out;
+    while (ring_read(q, &cur, &out) == 0) {}
+    CHECK(ring_drops(q) == 6);  /* the reader missed 0..5 */
+    free(q);
+}
+
+TEST(ring_no_drops_when_reader_keeps_up) {
+    ring *q = make(4);
+    uint64_t cur = 0;
+    struct reading out;
+    for (uint64_t i = 0; i < 100; i++) {  /* wraps the ring 25 times */
+        struct reading r = nth(i);
+        ring_push(q, &r);
+        CHECK(ring_read(q, &cur, &out) == 0 && out.t_ms == i);
+    }
+    CHECK(ring_drops(q) == 0);
     free(q);
 }
 

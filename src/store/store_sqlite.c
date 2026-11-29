@@ -19,6 +19,16 @@ static void sq_close(void *p) {
     free(s);
 }
 
+/* Create the table and the insert statement. If another process held the
+ * lock when the store opened, this is retried at the next append rather
+ * than leaving the store unable to write for good. */
+static int ready(struct sq *s) {
+    if (s->insert) return 1;
+    sqlite3_exec(s->db, STORE_SCHEMA, 0, 0, 0);
+    sqlite3_prepare_v2(s->db, "INSERT INTO readings VALUES(?,?,?,?,?,?)", -1, &s->insert, 0);
+    return s->insert != NULL;
+}
+
 static void *sq_open(const char *path) {
     struct sq *s = calloc(1, sizeof *s);
     if (!s) return NULL;
@@ -26,17 +36,18 @@ static void *sq_open(const char *path) {
         sq_close(s);
         return NULL;
     }
+    /* Another process (recorder or learner) may hold the lock for a moment. */
+    sqlite3_busy_timeout(s->db, 1000);
     /* WAL lets the learner read while the recorder writes. On a read-only
-     * file these fail; the store still answers reads and appends return -EIO. */
+     * file this fails; the store still answers reads and appends return -EIO. */
     sqlite3_exec(s->db, "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL", 0, 0, 0);
-    sqlite3_exec(s->db, STORE_SCHEMA, 0, 0, 0);
-    sqlite3_prepare_v2(s->db, "INSERT INTO readings VALUES(?,?,?,?,?,?)", -1, &s->insert, 0);
+    ready(s);
     return s;
 }
 
 static int sq_append(void *p, const struct reading *r, size_t n) {
     struct sq *s = p;
-    if (!s->insert || sqlite3_exec(s->db, "BEGIN", 0, 0, 0) != SQLITE_OK) return -EIO;
+    if (!ready(s) || sqlite3_exec(s->db, "BEGIN", 0, 0, 0) != SQLITE_OK) return -EIO;
     for (size_t i = 0; i < n; i++) {
         sqlite3_bind_int64(s->insert, 1, (sqlite3_int64)r[i].t_ms);
         sqlite3_bind_int64(s->insert, 2, r[i].cycle);
