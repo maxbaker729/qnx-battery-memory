@@ -19,7 +19,19 @@ CORE_SRC   := $(wildcard src/core/*.c)
 TEST_SRC   := $(wildcard tests/test_*.c)
 TEST_BINS  := $(patsubst tests/%.c,build/host/%,$(TEST_SRC))
 
-.PHONY: test clean
+.PHONY: test clean qnx
+
+# QNX build: runs inside the qnx-build container (tools/qnx.sh build).
+QCC      ?= qcc -Vgcc_ntoaarch64le
+QCFLAGS  ?= -std=gnu11 -Wall -Wextra -Werror -O2 -Isrc/core
+QNX_SRC  := $(wildcard src/qnx/*.c)
+QNX_BINS := $(patsubst src/qnx/%.c,build/qnx/%,$(QNX_SRC))
+
+qnx: $(QNX_BINS)
+
+build/qnx/%: src/qnx/%.c $(CORE_SRC)
+	@mkdir -p build/qnx
+	$(QCC) $(QCFLAGS) -o $@ $< $(CORE_SRC) -lm
 
 test: $(TEST_BINS)
 	@status=0; for t in $(TEST_BINS); do echo "== $$t"; ./$$t || status=1; done; exit $$status
