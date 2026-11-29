@@ -1,0 +1,10 @@
+{"cycles": [
+  {"type": "charge", "time": [2008, 1, 1, 0, 0, 0.0],
+   "data": {"Time": [0], "Voltage_measured": [4.0], "Current_measured": [1.5], "Temperature_measured": [24.0]}},
+  {"type": "discharge", "time": [2008, 1, 1, 1, 0, 0.0],
+   "data": {"Time": [0], "Voltage_measured": [3.9], "Current_measured": [-2.0], "Temperature_measured": [25.0]}},
+  {"type": "discharge", "time": [2008, 1, 1, 2, 0, 0.0],
+   "data": {"Time": [0], "Voltage_measured": [3.8], "Current_measured": [-2.0], "Temperature_measured": [25.0]}},
+  {"type": "charge", "time": [2008, 1, 1, 3, 0, 0.0],
+   "data": {"Time": [0], "Voltage_measured": [4.0], "Current_measured": [1.5], "Temperature_measured": [24.0]}}
+]}

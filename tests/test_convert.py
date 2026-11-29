@@ -120,6 +120,18 @@ class ConvertTransients(unittest.TestCase):
         self.assertIn("charger spike 1", proc.stderr)
 
 
+class ConvertMissingCharge(unittest.TestCase):
+    def test_discharge_after_discharge_starts_a_cycle(self):
+        # NASA B0005 cycle 91: two discharges with no charge between, so a
+        # charge is missing from the log. Each discharge gets its own cycle.
+        out = tempfile.NamedTemporaryFile(suffix=".csv", delete=False).name
+        try:
+            convert(os.path.join(FIX, "missing_charge.json"), out)
+            self.assertEqual([r["cycle"] for r in read_rows(out)], ["1", "1", "2", "3"])
+        finally:
+            os.unlink(out)
+
+
 try:
     import numpy as np
     from scipy.io import savemat

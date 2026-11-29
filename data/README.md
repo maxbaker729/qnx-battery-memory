@@ -51,7 +51,7 @@ needs it: `feed` reads the CSV.
 | column | meaning |
 |---|---|
 | `t_ms` | milliseconds since the cell's first operation; always increasing |
-| `cycle` | 1 at the first charge, +1 at each charge after it |
+| `cycle` | 1 at the first charge, +1 at each charge after it, and +1 at a discharge that follows a discharge (a charge missing from the log: B0005 cycle 91) |
 | `phase` | `charge`, `discharge`, or `rest` (current under 10 mA) |
 | `volts` | measured terminal voltage |
 | `amps` | measured current, negative while discharging |

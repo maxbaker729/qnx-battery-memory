@@ -10,7 +10,8 @@ seconds from the start of that operation.
 
 Output columns: t_ms,cycle,phase,volts,amps,temp_c
   t_ms   milliseconds since the cell's first operation, always increasing
-  cycle  1 at the first charge, +1 at every charge after it
+  cycle  1 at the first charge, +1 at every charge after it, and +1 at a
+         discharge that follows a discharge (a charge missing from the log)
   phase  charge | discharge | rest (current under REST_AMPS)
   amps   negative while discharging (as NASA records it)
 
@@ -93,6 +94,7 @@ def rows_from(ops):
     """Return (rows, Counter of dropped samples by reason)."""
     t0 = None
     cycle = 0
+    prev_kind = None
     last_ms = -1
     dropped = Counter()
     rows = []
@@ -100,8 +102,9 @@ def rows_from(ops):
         kind = op["type"]
         if kind not in ("charge", "discharge"):
             continue
-        if kind == "charge":
+        if kind == "charge" or prev_kind == "discharge":
             cycle += 1
+        prev_kind = kind
         start = start_of(op["time"])
         if t0 is None:
             t0 = start
