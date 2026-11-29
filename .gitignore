@@ -1,0 +1,6 @@
+private/
+.env
+*.vmdk
+ifs.bin
+output/
+build/
