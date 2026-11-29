@@ -48,7 +48,11 @@ never make it late. This repo shows that with numbers.
   learner killed, recorder restarted, disk filled. The guard missed no
   deadline in any of them; nothing was stored twice; with a full disk every
   reading was either stored or counted as dropped.
-- **Overload proof** (`tools/proof.sh`, `docs/PROOF.md`): *(numbers to come)*.
+- **Overload proof** (`tools/proof.sh`, [`docs/PROOF.md`](docs/PROOF.md)): one
+  emulated CPU, the learner re-analysing the whole history non-stop. With the
+  guard at top priority: **0 missed deadlines in 35,207 readings**, worst
+  reaction 102 µs. The same build with the guard at the learner's priority
+  (a deliberate comparison): **1,401 missed (4.0%)**, worst 2.27 seconds.
 - **Does the learner warn earlier?** (`docs/EVALUATION.md`, all 34 cells):
   on batteries tested at 4 °C a fixed "below 80% of rated" rule alarms at
   cycle 1, because a cold battery simply holds less; the learner does not.

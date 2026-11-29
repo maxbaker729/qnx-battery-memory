@@ -68,7 +68,7 @@ round). The guard must react to every reading within 5,000 us.
 
 ## Results
 
-| run | guard priority | readings | missed deadlines | miss rate | p99 reaction (us) | worst (us) |
+| run | guard priority | readings | missed deadlines | miss rate | 99% react within (us)* | worst (us) |
 |---|---|---|---|---|---|---|
 {row("Protected", p)}
 {row("Unprotected", u)}
@@ -88,6 +88,7 @@ Unprotected:
 ```
 
 Buckets double in width; "late" marks buckets past the 5,000 us deadline.
+\* The top of the histogram bucket that holds the 99th percentile.
 """
 
 

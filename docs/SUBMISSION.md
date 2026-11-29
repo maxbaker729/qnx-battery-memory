@@ -24,8 +24,10 @@ Written test-first with Claude Code; I reviewed every part.
 measurement honest: a deliberate comparison, not a staged failure. NASA's
 data had charger spikes and a missing charge in battery 5's log.
 
-**Accomplishments:** 0 missed deadlines with the learner killed, the
-recorder restarted and the disk full. On cold batteries, no false alarm
+**Accomplishments:** Under a non-stop analysis load on one CPU, 0 missed
+deadlines in 35,207 readings at top priority, against 1,401 missed (worst
+2.27 s) when the guard shares the learner's priority. 0 missed deadlines
+with the learner killed, the recorder restarted and the disk full. On cold batteries, no false alarm
 where a fixed rule alarms at cycle 1.
 
 **What we learned:** Fill in yourself.
