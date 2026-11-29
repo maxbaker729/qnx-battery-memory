@@ -45,3 +45,10 @@ everything works. Each line: what, where, why it matters to a judge.
 - Say "sensor fault" when readings are impossible (B0050, B0052), instead
   of staying in "learning".
 - The months-to-service number is jumpy (see above); try fit_window 50.
+
+## DuckDB in the live pipeline (Task 4)
+- The DuckDB backend passes the storage tests on QNX, but the live pipeline
+  still runs on SQLite: DuckDB allows one read-write process per file. Let
+  the learner send its queries to the recorder by QNX message; with
+  priority inheritance the query runs at the learner's priority (8), which
+  is itself a nice QNX point for the video.
