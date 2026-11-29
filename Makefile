@@ -44,7 +44,16 @@ QNX_SQLITE := $(QNX_TARGET)/aarch64le/usr/lib/libsqlite3-noicuS.a
 # The portable unit tests, cross-built to run on the guest too.
 QNX_TESTS := $(patsubst tests/%.c,build/qnx/%,$(TEST_SRC))
 
-qnx: $(QNX_BINS) $(QNX_TESTS)
+# The storage tests again, against the DuckDB backend, when tools/get_duckdb.sh
+# has copied the QNX DuckDB build into third_party/duckdb.
+DUCKDB_DIR := third_party/duckdb
+QNX_DUCKDB_TESTS := $(if $(wildcard $(DUCKDB_DIR)/libduckdb.so),build/qnx/test_store_duckdb)
+build/qnx/test_store_duckdb: tests/test_store.c $(CORE_SRC) $(STORE_SRC) src/store/store_duckdb.c tests/test.h
+	$(QCC) $(QCFLAGS) -Itests -I$(DUCKDB_DIR) -DHAVE_DUCKDB -o $@ $< $(CORE_SRC) $(STORE_SRC) src/store/store_duckdb.c \
+	  $(QNX_SQLITE) -L$(DUCKDB_DIR) -lduckdb -lz -lm
+
+qnx: $(QNX_BINS) $(QNX_TESTS) $(QNX_DUCKDB_TESTS)
+
 
 # The driver screen's page is compiled into dashd.
 build/qnx/index_html.h: web/index.html

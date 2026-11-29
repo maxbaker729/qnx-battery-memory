@@ -10,3 +10,4 @@ data/raw/
 data/cells/
 .venv/
 .superpowers/
+third_party/
