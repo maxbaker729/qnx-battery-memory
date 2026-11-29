@@ -106,3 +106,30 @@ kind tests something different:
   15,243 and 69,583 readings to impossible voltages, B0050 has discharges
   with no capacity recorded): in a car this is a faulty sensor, and the
   right answer is to notice it, not to learn from it.
+
+## Guard limits
+
+NASA does not name the cell model, so the guard's defaults
+(`limits_default()` in `src/core/guard_logic.c`) come from NASA's test
+protocol plus a margin, not from a datasheet:
+
+| limit | value | why |
+|---|---|---|
+| over-voltage | 4.4 V | NASA charges to 4.2 V |
+| under-voltage | 2.0 V | NASA's deepest discharge cut-off |
+| over-current | 4.5 A | NASA's highest load is 4 A |
+| over-temperature | 60 °C | the usual lithium-ion limit |
+
+Alerts these give on the cleaned data (2026-11-29):
+
+| cell | readings | alerts |
+|---|---|---|
+| B0005 (the demo) | 591,284 | none |
+| B0006, B0018, B0046 | | none |
+| B0007 | 591,284 | 24 under-voltage (dips below 2.0 V under load) |
+| B0029 (43 °C) | 110,447 | 30 over-temperature, 40 under-voltage |
+| B0038 (24/44 °C) | 138,375 | 167 over-temperature (up to 70 °C) |
+
+A real overheating event from B0038 can be shown in the demo after B0005
+runs clean. In a real car the battery's own chip makes the first cut-off;
+this guard is the car computer's vehicle-level response.

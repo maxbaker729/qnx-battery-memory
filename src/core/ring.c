@@ -1,0 +1,44 @@
+#include "ring.h"
+
+#include <errno.h>
+#include <string.h>
+
+size_t ring_bytes(size_t cap) { return sizeof(ring) + cap * sizeof(struct ring_slot); }
+
+ring *ring_init(void *mem, size_t cap) {
+    memset(mem, 0, ring_bytes(cap));
+    ring *q = mem;
+    q->cap = cap;
+    return q;
+}
+
+/* One writer only (the guard). The slot's seq is cleared while it is being
+ * written, so a reader never accepts a half-written entry. */
+void ring_push(ring *q, const struct reading *r) {
+    uint64_t i = atomic_load_explicit(&q->head, memory_order_relaxed);
+    struct ring_slot *s = &q->slots[i % q->cap];
+    if (i >= q->cap) atomic_fetch_add_explicit(&q->drops, 1, memory_order_relaxed);
+    atomic_store_explicit(&s->seq, 0, memory_order_relaxed);
+    atomic_thread_fence(memory_order_release);
+    s->r = *r;
+    atomic_store_explicit(&s->seq, i + 1, memory_order_release);
+    atomic_store_explicit(&q->head, i + 1, memory_order_release);
+}
+
+int ring_read(ring *q, uint64_t *cursor, struct reading *out) {
+    for (;;) {
+        uint64_t head = atomic_load_explicit(&q->head, memory_order_acquire);
+        if (*cursor >= head) return -EAGAIN;
+        if (head - *cursor > q->cap) *cursor = head - q->cap;  /* fell behind */
+        struct ring_slot *s = &q->slots[*cursor % q->cap];
+        uint64_t seq = atomic_load_explicit(&s->seq, memory_order_acquire);
+        if (seq != *cursor + 1) { (*cursor)++; continue; }  /* overwritten: skip */
+        *out = s->r;
+        atomic_thread_fence(memory_order_acquire);
+        if (atomic_load_explicit(&s->seq, memory_order_relaxed) != seq) { (*cursor)++; continue; }
+        (*cursor)++;
+        return 0;
+    }
+}
+
+uint64_t ring_drops(ring *q) { return atomic_load_explicit(&q->drops, memory_order_relaxed); }
