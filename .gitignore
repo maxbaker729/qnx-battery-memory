@@ -4,3 +4,9 @@ private/
 ifs.bin
 output/
 build/
+
+# battery data: fetched, never committed (licence not specified)
+data/raw/
+data/cells/
+.venv/
+.superpowers/

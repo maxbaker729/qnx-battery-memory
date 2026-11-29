@@ -34,7 +34,8 @@ build/qnx/%: src/qnx/%.c $(CORE_SRC)
 	$(QCC) $(QCFLAGS) -o $@ $< $(CORE_SRC) -lm
 
 test: $(TEST_BINS)
-	@status=0; for t in $(TEST_BINS); do echo "== $$t"; ./$$t || status=1; done; exit $$status
+	@status=0; for t in $(TEST_BINS); do echo "== $$t"; ./$$t || status=1; done; \
+	echo "== python tests"; python3 -m unittest discover -s tests -p 'test_*.py' -t . || status=1; exit $$status
 
 build/host/%: tests/%.c $(CORE_SRC) tests/test.h
 	@mkdir -p build/host

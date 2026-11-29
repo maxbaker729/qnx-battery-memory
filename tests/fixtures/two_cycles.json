@@ -1,0 +1,16 @@
+{"cycles": [
+  {"type": "charge", "time": [2008, 4, 2, 13, 8, 17.0],
+   "data": {"Time": [0, 10, 20], "Voltage_measured": [3.9, 4.1, 4.2],
+            "Current_measured": [1.5, 1.5, 0.005], "Temperature_measured": [24.0, 25.0, 26.0]}},
+  {"type": "discharge", "time": [2008, 4, 2, 15, 0, 0.0],
+   "data": {"Time": [0, 10], "Voltage_measured": [4.1, 3.9],
+            "Current_measured": [-2.0, -2.0], "Temperature_measured": [26.0, 30.0]}},
+  {"type": "impedance", "time": [2008, 4, 2, 16, 0, 0.0],
+   "data": {"Sense_current": [1.0], "Battery_current": [1.0]}},
+  {"type": "charge", "time": [2008, 4, 2, 17, 0, 0.0],
+   "data": {"Time": [0, 10], "Voltage_measured": [3.9, 4.0],
+            "Current_measured": [1.5, 1.5], "Temperature_measured": [24.0, 25.0]}},
+  {"type": "discharge", "time": [2008, 4, 2, 19, 0, 0.0],
+   "data": {"Time": [0], "Voltage_measured": [4.1],
+            "Current_measured": [-2.0], "Temperature_measured": [26.0]}}
+]}
