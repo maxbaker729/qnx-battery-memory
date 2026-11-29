@@ -36,3 +36,12 @@ everything works. Each line: what, where, why it matters to a judge.
   partition (mkqnximage) for full-life replays with the history on disk.
 - feed compresses rests to 60 s: label the replay clock as "compressed time"
   on screen.
+
+## Evaluation (Task 12)
+- Add "capacity fading faster than its own recent rate" as a third drift
+  signal; heat drift alone warns later than a fixed rule on B0006, B0018.
+- End of life relative to the battery's own starting capacity (70%), so
+  cold batteries can be scored fairly.
+- Say "sensor fault" when readings are impossible (B0050, B0052), instead
+  of staying in "learning".
+- The months-to-service number is jumpy (see above); try fit_window 50.

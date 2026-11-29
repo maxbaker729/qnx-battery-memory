@@ -1,7 +1,8 @@
 /* recorder: keeps the battery's lifelong history. Woken by the guard's
  * pulse (or every 200 ms), it drains the shared ring in batches and appends
- * them to storage. A failed write is logged and the recorder carries on;
- * the guard never waits for it.
+ * them to storage. A failed write is logged and retried on the next wake-up;
+ * the guard never waits for it. Restarted, it picks up from the oldest
+ * reading still in the ring and skips what is already stored.
  *   recorder [--db /tmp/bm/battery.db] [--backend sqlite|duckdb] */
 #include <errno.h>
 #include <signal.h>
@@ -19,20 +20,33 @@
 static volatile sig_atomic_t stop;
 static void on_term(int sig) { (void)sig; stop = 1; }
 
-static uint64_t stored, errors;
+static uint64_t stored, errors, skipped;
+static uint64_t last_t;   /* newest t_ms stored */
+static int resuming;      /* the store already held readings at start */
+static struct reading batch[BATCH];
+static size_t pending;    /* readings in batch[] not yet stored */
 
 static void drain(ring *q, uint64_t *cursor, store_t *s) {
-    static struct reading batch[BATCH];
     for (;;) {
-        size_t n = 0;
-        while (n < BATCH && ring_read(q, cursor, &batch[n]) == 0) n++;
-        if (n == 0) return;
-        int rc = store_append(s, batch, n);
-        if (rc == 0) stored += n;
-        else if (errors++ % 100 == 0)
-            fprintf(stderr, "recorder: write failed (%d), %llu failures so far; carrying on\n",
-                    rc, (unsigned long long)errors);
-        if (n < BATCH) return;
+        struct reading r;
+        while (pending < BATCH && ring_read(q, cursor, &r) == 0) {
+            if (resuming && r.t_ms <= last_t) { skipped++; continue; }  /* stored before a restart */
+            batch[pending++] = r;
+        }
+        if (pending == 0) return;
+        int rc = store_append(s, batch, pending);
+        if (rc != 0) {  /* keep the batch; try again at the next wake-up */
+            if (errors++ % 100 == 0)
+                fprintf(stderr, "recorder: write failed (%d), %llu failures so far; will retry\n",
+                        rc, (unsigned long long)errors);
+            return;
+        }
+        stored += pending;
+        last_t = batch[pending - 1].t_ms;
+        resuming = 1;
+        int full = pending == BATCH;
+        pending = 0;
+        if (!full) return;
     }
 }
 
@@ -54,7 +68,12 @@ int main(int argc, char **argv) {
     sigaction(SIGTERM, &sa, NULL);
     sigaction(SIGINT, &sa, NULL);
 
-    uint64_t cursor = atomic_load(&q->head);  /* only what arrives from now on */
+    /* Resume: the oldest reading still in the ring, minus what is stored. */
+    uint64_t head = atomic_load(&q->head);
+    uint64_t cursor = head > q->cap ? head - q->cap : 0;
+    /* t_ms starts at 0, so "newest is 0" cannot mean "nothing stored". */
+    resuming = store_count(s) > 0;
+    last_t = store_max_t_ms(s);
     union {
         uint16_t type;
         struct _pulse pulse;
@@ -72,8 +91,9 @@ int main(int argc, char **argv) {
         drain(q, &cursor, s);  /* on a pulse, a timeout or a signal */
     }
     drain(q, &cursor, s);
-    fprintf(stderr, "recorder: stored %llu readings, %llu failed writes, up to cycle %u\n",
-            (unsigned long long)stored, (unsigned long long)errors, store_max_cycle(s));
+    fprintf(stderr, "recorder: stored %llu readings, %llu failed writes, %llu already stored, up to cycle %u\n",
+            (unsigned long long)stored, (unsigned long long)errors, (unsigned long long)skipped,
+            store_max_cycle(s));
     store_close(s);
     name_detach(att, 0);
     return 0;

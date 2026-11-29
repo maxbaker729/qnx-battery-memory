@@ -27,8 +27,15 @@ int store_append(store_t *, const struct reading *rows, size_t n);
 int store_query_cycles(store_t *, uint32_t from_cycle, struct cycle_summary *out,
                        size_t cap, size_t *n_out);
 
-/* Highest cycle stored, 0 if none: where a restarted recorder resumes. */
+/* Highest cycle stored, 0 if none. */
 uint32_t store_max_cycle(store_t *);
+
+/* Newest reading's t_ms, 0 if none: a restarted recorder skips anything
+ * at or before it, so nothing is stored twice. */
+uint64_t store_max_t_ms(store_t *);
+
+/* Number of readings stored. */
+uint64_t store_count(store_t *);
 
 void store_close(store_t *);
 
@@ -38,6 +45,8 @@ struct store_ops {
     int (*append)(void *, const struct reading *, size_t);
     int (*query_cycles)(void *, uint32_t, struct cycle_summary *, size_t, size_t *);
     uint32_t (*max_cycle)(void *);
+    uint64_t (*max_t_ms)(void *);
+    uint64_t (*count)(void *);
     void (*close)(void *);
 };
 

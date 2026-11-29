@@ -1,10 +1,12 @@
 /* bmstat: prints the shared status block as JSON (for tests and the proof).
  *   bmstat [--hist]
- *   bmstat --max-cycle DB     the highest cycle stored (guest has no sqlite3 CLI) */
+ *   bmstat --max-cycle DB     the highest cycle stored (guest has no sqlite3 CLI)
+ *   bmstat --count DB         readings stored */
 #include <stdio.h>
 #include <string.h>
 
 #include "common.h"
+#include "ring.h"
 #include "state.h"
 #include "store.h"
 
@@ -22,10 +24,11 @@ static void json_str(const char *s) {
 }
 
 int main(int argc, char **argv) {
-    if (argc > 2 && strcmp(argv[1], "--max-cycle") == 0) {
+    if (argc > 2 && (strcmp(argv[1], "--max-cycle") == 0 || strcmp(argv[1], "--count") == 0)) {
         store_t *s = store_open(argv[2], "sqlite");
         if (!s) return 1;
-        printf("%u\n", store_max_cycle(s));
+        if (argv[1][2] == 'm') printf("%u\n", store_max_cycle(s));
+        else printf("%llu\n", (unsigned long long)store_count(s));
         store_close(s);
         return 0;
     }
@@ -41,7 +44,10 @@ int main(int argc, char **argv) {
            (unsigned long long)g.lat.n, (unsigned long long)g.lat.misses, g.lat.max_us,
            latency_p99_us(&g.lat), g.prio, (unsigned long long)g.alerts, guard_action_name(g.last_alert));
     for (int b = 0; b < 64; b++) printf("%s%u", b ? "," : "", g.lat.hist[b]);
-    printf("]},\"ring_drops\":%llu,", (unsigned long long)g.ring_drops);
+    /* Read drops from the ring itself: the recorder may have missed more
+     * after the guard's last update. */
+    ring *q = shm_map(RING_SHM, ring_bytes(RING_CAP), 0);
+    printf("]},\"ring_drops\":%llu,", (unsigned long long)(q ? ring_drops(q) : g.ring_drops));
     printf("\"latest\":{\"t_ms\":%llu,\"cycle\":%u,\"volts\":%.3f,\"amps\":%.3f,\"temp_c\":%.2f},",
            (unsigned long long)g.latest.t_ms, g.latest.cycle, g.latest.volts, g.latest.amps, g.latest.temp_c);
     printf("\"model\":{\"status\":\"%s\",\"health_pct\":%.2f,\"months_to_eol\":%.2f,\"cycles_seen\":%u,\"reason\":",

@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Battery Memory</title>
+<style>
+  :root {
+    --bg: #0b0f14; --panel: #121821; --line: #1f2a37; --text: #e6edf3; --dim: #8b98a5;
+    --ok: #3ecf8e; --warn: #f5a524; --bad: #f25f5c; --accent: #5aa9ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.4 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 20px 16px; }
+  header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 20px; margin: 0; letter-spacing: .5px; }
+  .sub { color: var(--dim); font-size: 13px; }
+  .grid { display: grid; grid-template-columns: 360px 1fr; gap: 16px; margin-top: 16px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+  .health { text-align: center; }
+  .ring { width: 220px; height: 220px; margin: 4px auto 8px; display: block; }
+  .pct { font-size: 52px; font-weight: 700; }
+  .label { color: var(--dim); font-size: 13px; text-transform: uppercase; letter-spacing: 1px; }
+  .service { font-size: 22px; margin-top: 10px; }
+  .note { color: var(--dim); font-size: 12px; margin-top: 4px; }
+  .chip { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .chip.ok { background: rgba(62,207,142,.15); color: var(--ok); }
+  .chip.learn { background: rgba(90,169,255,.15); color: var(--accent); }
+  .chip.drift { background: rgba(245,165,36,.18); color: var(--warn); }
+  .warning { display: none; margin-bottom: 16px; border-color: rgba(245,165,36,.6);
+             background: rgba(245,165,36,.08); }
+  .warning strong { color: var(--warn); }
+  .live { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 16px; }
+  .live div { background: #0e141c; border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+  .live b { display: block; font-size: 22px; }
+  svg.chart { width: 100%; height: 240px; display: block; }
+  .guard { display: flex; align-items: center; gap: 10px; margin-top: 16px; font-size: 15px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+  .dot.bad { background: var(--bad); box-shadow: 0 0 10px var(--bad); }
+  footer { color: var(--dim); font-size: 12px; margin-top: 16px; }
+  .offline { color: var(--bad); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Battery Memory</h1>
+    <div class="sub" id="conn">Connecting to the car computer…</div>
+  </header>
+
+  <div class="grid">
+    <section class="panel health">
+      <div class="label">Battery health</div>
+      <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+        <circle cx="60" cy="60" r="52" fill="none" stroke="#1f2a37" stroke-width="10"/>
+        <circle id="arc" cx="60" cy="60" r="52" fill="none" stroke="#3ecf8e" stroke-width="10"
+                stroke-linecap="round" stroke-dasharray="0 327" transform="rotate(-90 60 60)"/>
+      </svg>
+      <div class="pct" id="pct">–</div>
+      <div><span class="chip learn" id="chip">Learning</span></div>
+      <div class="service" id="service">Learning this battery…</div>
+      <div class="note" id="assume"></div>
+    </section>
+
+    <section>
+      <div class="panel warning" id="warning">
+        <strong>Heads-up:</strong> <span id="reason"></span>.
+        Worth booking a battery check before it gets worse.
+      </div>
+      <div class="panel">
+        <div class="label">Capacity, cycle by cycle (this battery's own history)</div>
+        <svg class="chart" id="chart" viewBox="0 0 800 240" preserveAspectRatio="none"></svg>
+        <div class="note" id="chartnote"></div>
+        <div class="live">
+          <div><span class="label">Volts</span><b id="v">–</b></div>
+          <div><span class="label">Amps</span><b id="a">–</b></div>
+          <div><span class="label">Temp</span><b id="t">–</b></div>
+          <div><span class="label">Cycle</span><b id="c">–</b></div>
+        </div>
+        <div class="guard"><span class="dot" id="gdot"></span><span id="guard">Safety guard</span></div>
+      </div>
+    </section>
+  </div>
+
+  <footer>
+    Replaying a real NASA battery's recorded life, with rests shortened (compressed time).
+    Guard timing on the QEMU emulator is relative, not hardware.
+  </footer>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const fmt = (n, d) => Number(n).toFixed(d);
+
+function drawChart(hist, healthPct) {
+  const svg = $("chart");
+  if (!hist.length) { svg.innerHTML = ""; $("chartnote").textContent = "History builds as cycles finish."; return; }
+  const caps = hist.map((h) => h[1]);
+  const last = caps[caps.length - 1];
+  const baseline = healthPct > 0 ? last / (healthPct / 100) : Math.max(...caps);
+  const eol = 0.8 * baseline;
+  const lo = Math.min(eol, ...caps) * 0.97, hi = Math.max(baseline, ...caps) * 1.02;
+  const c0 = hist[0][0], c1 = Math.max(hist[hist.length - 1][0], c0 + 1);
+  const x = (c) => 10 + 780 * (c - c0) / (c1 - c0);
+  const y = (v) => 230 - 220 * (v - lo) / (hi - lo);
+  const pts = hist.map((h) => `${fmt(x(h[0]), 1)},${fmt(y(h[1]), 1)}`).join(" ");
+  svg.innerHTML =
+    `<line x1="10" x2="790" y1="${y(eol)}" y2="${y(eol)}" stroke="#f25f5c" stroke-dasharray="6 6" stroke-width="1.5"/>` +
+    `<text x="14" y="${y(eol) - 6}" fill="#f25f5c" font-size="13">service line: 80% of new</text>` +
+    `<polyline points="${pts}" fill="none" stroke="#5aa9ff" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`;
+  $("chartnote").textContent = `Cycles ${hist[0][0]}–${hist[hist.length - 1][0]} · now ${fmt(last, 3)} Ah`;
+}
+
+function show(s) {
+  $("conn").textContent = "Live · QNX 8.0 car computer";
+  $("conn").classList.remove("offline");
+  const learning = s.status === "LEARNING";
+  const health = learning ? 0 : s.health_pct;
+  $("pct").textContent = learning ? "–" : `${fmt(health, 1)}%`;
+  const arc = 327 * Math.max(0, Math.min(1, health / 100));
+  $("arc").setAttribute("stroke-dasharray", `${arc} 327`);
+  $("arc").setAttribute("stroke", s.status === "DRIFT" ? "#f5a524" : "#3ecf8e");
+  $("chip").className = "chip " + (learning ? "learn" : s.status === "DRIFT" ? "drift" : "ok");
+  $("chip").textContent = learning ? "Learning" : s.status === "DRIFT" ? "Unusual" : "Normal";
+  if (learning) {
+    $("service").textContent = `Learning this battery… (${s.cycles_seen}/${s.baseline_cycles} cycles)`;
+    $("assume").textContent = "No numbers until it knows this battery's normal.";
+  } else if (s.months_to_eol < 0) {
+    $("service").textContent = "Not wearing down";
+    $("assume").textContent = "";
+  } else {
+    const m = s.months_to_eol;
+    $("service").textContent = m < 1 ? "Service due now" : `≈ ${fmt(m, m < 10 ? 1 : 0)} months until service`;
+    $("assume").textContent = `Assumes ${s.cycles_per_month} charge cycles a month.`;
+  }
+  $("warning").style.display = s.status === "DRIFT" ? "block" : "none";
+  $("reason").textContent = s.reason ? s.reason.charAt(0).toUpperCase() + s.reason.slice(1) : "";
+  $("v").textContent = fmt(s.latest.volts, 2);
+  $("a").textContent = fmt(s.latest.amps, 2);
+  $("t").textContent = `${fmt(s.latest.temp_c, 1)}°`;
+  $("c").textContent = s.latest.cycle;
+  const g = s.guard;
+  $("gdot").className = "dot" + (g.misses > 0 ? " bad" : "");
+  let text = `Safety guard: ${g.misses} missed deadlines in ${g.n.toLocaleString()} readings · 99% within ${g.p99_us} µs`;
+  if (g.alerts > 0) text += ` · ${g.alerts} limit alerts (last: ${g.last_alert})`;
+  $("guard").textContent = text;
+  drawChart(s.history || [], s.health_pct);
+}
+
+async function poll() {
+  try {
+    const r = await fetch("/api/state", { cache: "no-store" });
+    show(await r.json());
+  } catch (e) {
+    $("conn").textContent = "Waiting for the car computer…";
+    $("conn").classList.add("offline");
+  }
+}
+poll();
+setInterval(poll, 500);
+</script>
+</body>
+</html>

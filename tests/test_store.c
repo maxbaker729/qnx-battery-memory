@@ -137,3 +137,17 @@ TEST(store_open_while_another_process_holds_the_lock) {
     store_close(s);
     rm_db(p);
 }
+
+TEST(store_max_t_ms_and_count) {
+    char p[128];
+    tmp_path(p, sizeof p, "tcount");
+    store_t *s = store_open(p, backend());
+    if (!s) { CHECK(s != NULL); return; }
+    CHECK(store_max_t_ms(s) == 0 && store_count(s) == 0);
+    size_t n = make_cycle(buf, 1, 0, -2.0f, 60);
+    store_append(s, buf, n);
+    CHECK(store_count(s) == n);
+    CHECK(store_max_t_ms(s) == buf[n - 1].t_ms);
+    store_close(s);
+    rm_db(p);
+}

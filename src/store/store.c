@@ -32,6 +32,8 @@ int store_query_cycles(store_t *s, uint32_t from, struct cycle_summary *out, siz
 }
 
 uint32_t store_max_cycle(store_t *s) { return s->ops->max_cycle(s->impl); }
+uint64_t store_max_t_ms(store_t *s) { return s->ops->max_t_ms(s->impl); }
+uint64_t store_count(store_t *s) { return s->ops->count(s->impl); }
 
 void store_close(store_t *s) {
     if (!s) return;

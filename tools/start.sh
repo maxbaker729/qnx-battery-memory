@@ -2,9 +2,12 @@
 # Runs on the QNX guest: start the Battery Memory pipeline, replay one
 # cell through it, then stop (unless --keep).
 #   sh /tmp/bm/start.sh --cell FILE [--speed N] [--load normal|heavy]
-#                       [--guard-prio N] [--interval-ms N] [--keep]
+#                       [--guard-prio N] [--interval-ms N] [--keep] [--background]
+#                       [--keep-db]   (append to the existing history)
+# --background returns while the replay runs (feed writes feed.log, then
+# feed.done); stop it with: sh /tmp/bm/stop.sh
 DIR=/tmp/bm
-CELL= SPEED=1000 LOAD=normal GPRIO=50 INTERVAL=500 KEEP=0 BACKEND=sqlite
+CELL= SPEED=1000 LOAD=normal GPRIO=50 INTERVAL=500 KEEP=0 BG=0 KEEPDB=0 BACKEND=sqlite
 DB=$DIR/battery.db
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -16,18 +19,25 @@ while [ $# -gt 0 ]; do
     --backend) BACKEND=$2; shift ;;
     --db) DB=$2; shift ;;
     --keep) KEEP=1 ;;
+    --background) BG=1 ;;
+    --keep-db) KEEPDB=1 ;;
   esac
   shift
 done
 cd $DIR || exit 1
 slay -f guard recorder learner feed dashd >/dev/null 2>&1
-rm -f "$DB" "$DB-wal" "$DB-shm"
+[ $KEEPDB = 1 ] || rm -f "$DB" "$DB-wal" "$DB-shm"
+rm -f feed.log feed.done
 
 ./guard --prio "$GPRIO" > guard.log 2>&1 & G=$!
 sleep 1
 ./recorder --db "$DB" --backend "$BACKEND" > recorder.log 2>&1 & R=$!
 ./learner --db "$DB" --backend "$BACKEND" --load "$LOAD" --interval-ms "$INTERVAL" > learner.log 2>&1 & L=$!
 sleep 1
+if [ $BG = 1 ]; then
+  (./feed --cell "$CELL" --speed "$SPEED" > feed.log 2>&1; touch feed.done) &
+  exit 0
+fi
 ./feed --cell "$CELL" --speed "$SPEED"
 sleep 3   # let the recorder and the learner catch up
 if [ $KEEP = 0 ]; then

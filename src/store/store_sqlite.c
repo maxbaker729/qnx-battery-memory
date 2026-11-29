@@ -91,15 +91,27 @@ static int sq_query_cycles(void *p, uint32_t from, struct cycle_summary *out, si
     return result;
 }
 
-static uint32_t sq_max_cycle(void *p) {
-    struct sq *s = p;
+/* One number from a one-row query; 0 on any error (or an empty table). */
+static uint64_t scalar(struct sq *s, const char *sql) {
     sqlite3_stmt *q;
-    uint32_t m = 0;
-    if (sqlite3_prepare_v2(s->db, "SELECT COALESCE(MAX(cycle), 0) FROM readings", -1, &q, 0) == SQLITE_OK) {
-        if (sqlite3_step(q) == SQLITE_ROW) m = (uint32_t)sqlite3_column_int64(q, 0);
+    uint64_t v = 0;
+    if (sqlite3_prepare_v2(s->db, sql, -1, &q, 0) == SQLITE_OK) {
+        if (sqlite3_step(q) == SQLITE_ROW) v = (uint64_t)sqlite3_column_int64(q, 0);
         sqlite3_finalize(q);
     }
-    return m;
+    return v;
 }
 
-const struct store_ops store_sqlite_ops = {sq_open, sq_append, sq_query_cycles, sq_max_cycle, sq_close};
+static uint32_t sq_max_cycle(void *p) { return (uint32_t)scalar(p, "SELECT COALESCE(MAX(cycle), 0) FROM readings"); }
+static uint64_t sq_max_t_ms(void *p) { return scalar(p, "SELECT COALESCE(MAX(t_ms), 0) FROM readings"); }
+static uint64_t sq_count(void *p) { return scalar(p, "SELECT COUNT(*) FROM readings"); }
+
+const struct store_ops store_sqlite_ops = {
+    .open = sq_open,
+    .append = sq_append,
+    .query_cycles = sq_query_cycles,
+    .max_cycle = sq_max_cycle,
+    .max_t_ms = sq_max_t_ms,
+    .count = sq_count,
+    .close = sq_close,
+};
