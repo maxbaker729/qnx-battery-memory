@@ -33,7 +33,8 @@ echo "== build up 60 cycles of history (normal load)"
 "$QNX" sh "sh /tmp/bm/start.sh --cell /tmp/bm/B0005-seed.csv --speed 50000 > /dev/null; /tmp/bm/bmstat --count /tmp/bm/battery.db"
 
 echo "== measure: $MODE (guard priority $GPRIO), learner heavy, ${SECONDS_RUN}s at ${SPEED}x"
-"$QNX" sh "sh /tmp/bm/start.sh --cell /tmp/bm/B0005-run.csv --speed $SPEED --load heavy --interval-ms 0 --guard-prio $GPRIO --keep-db --background"
+# in the background: QNX's sshd holds the session until the programs exit
+"$QNX" sh "sh /tmp/bm/start.sh --cell /tmp/bm/B0005-run.csv --speed $SPEED --load heavy --interval-ms 0 --guard-prio $GPRIO --keep-db --background" >/dev/null 2>&1 &
 sleep $((SECONDS_RUN - 12))
 "$QNX" sh "tracelogger -n 0 -s 10 -f /tmp/bm/proof-$MODE.kev >/dev/null 2>&1 || echo 'tracelogger not run'" || true
 sleep 2

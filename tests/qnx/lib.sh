@@ -13,10 +13,18 @@ setup() {
   "$QNX" push "$ROOT"/build/qnx/{guard,feed,recorder,learner,bmstat} \
     "$ROOT/tools/start.sh" "$ROOT/tools/stop.sh" "$CSV" >/dev/null
 }
-start_bg() { "$QNX" sh "sh /tmp/bm/start.sh --cell /tmp/bm/$(basename "$CSV") --speed $SPEED --background $*"; }
-stop_run() { LOGS=$("$QNX" sh "sh /tmp/bm/stop.sh"); echo "$LOGS"; }
+# QNX's sshd keeps a session open until every program it started exits, so
+# the start command runs in the background here and the test goes on.
+start_bg() {
+  "$QNX" sh "sh /tmp/bm/start.sh --cell /tmp/bm/$(basename "$CSV") --speed $SPEED --background $*" >/dev/null 2>&1 &
+  START_PID=$!
+  sleep 3   # guard, recorder and learner up, feed started
+}
+stop_run() { LOGS=$("$QNX" sh "sh /tmp/bm/stop.sh"); wait "$START_PID" 2>/dev/null; echo "$LOGS"; }
 stat_json() { "$QNX" sh "/tmp/bm/bmstat"; }
-sent() { echo "$LOGS" | sed -n 's/^feed: sent \([0-9]*\) readings.*/\1/p'; }
+# readings sent: the guard answers every one, and its count survives a full
+# disk (a log line written while the disk is full is lost)
+sent() { json "$(stat_json)" 'd["guard"]["n"]'; }
 count() { "$QNX" sh "/tmp/bm/bmstat --count /tmp/bm/battery.db"; }
 json() { python3 -c "import json,sys; d=json.loads(sys.argv[1]); print(eval(sys.argv[2]))" "$1" "$2"; }
 

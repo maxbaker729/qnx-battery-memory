@@ -29,13 +29,15 @@ slay -f guard recorder learner feed dashd >/dev/null 2>&1
 [ $KEEPDB = 1 ] || rm -f "$DB" "$DB-wal" "$DB-shm"
 rm -f feed.log feed.done
 
-./guard --prio "$GPRIO" > guard.log 2>&1 & G=$!
+# </dev/null on everything started in the background: otherwise an ssh
+# session that runs this script stays open until they all exit.
+./guard --prio "$GPRIO" </dev/null > guard.log 2>&1 & G=$!
 sleep 1
-./recorder --db "$DB" --backend "$BACKEND" > recorder.log 2>&1 & R=$!
-./learner --db "$DB" --backend "$BACKEND" --load "$LOAD" --interval-ms "$INTERVAL" > learner.log 2>&1 & L=$!
+./recorder --db "$DB" --backend "$BACKEND" </dev/null > recorder.log 2>&1 & R=$!
+./learner --db "$DB" --backend "$BACKEND" --load "$LOAD" --interval-ms "$INTERVAL" </dev/null > learner.log 2>&1 & L=$!
 sleep 1
 if [ $BG = 1 ]; then
-  (./feed --cell "$CELL" --speed "$SPEED" > feed.log 2>&1; touch feed.done) &
+  (./feed --cell "$CELL" --speed "$SPEED" > feed.log 2>&1; touch feed.done) </dev/null >/dev/null 2>&1 &
   exit 0
 fi
 ./feed --cell "$CELL" --speed "$SPEED"
