@@ -12,13 +12,15 @@ SDKROOT ?= $(lastword $(wildcard /Library/Developer/CommandLineTools/SDKs/MacOSX
 export SDKROOT
 endif
 
-CFLAGS  ?= -std=c11 -Wall -Wextra -Werror -O1 -g -Isrc/core -Itests
+CFLAGS  ?= -std=c11 -Wall -Wextra -Werror -O1 -g -Isrc/core -Isrc/store -Itests
 LDLIBS  ?= -lm -lsqlite3
 
 # Python tests use the project venv (has scipy) when it exists.
 PYTHON     ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 
 CORE_SRC   := $(wildcard src/core/*.c)
+# The host build has SQLite only; DuckDB is linked on QNX (HAVE_DUCKDB).
+STORE_SRC  := src/store/store.c src/store/store_sqlite.c
 TEST_SRC   := $(wildcard tests/test_*.c)
 TEST_BINS  := $(patsubst tests/%.c,build/host/%,$(TEST_SRC))
 
@@ -40,9 +42,9 @@ test: $(TEST_BINS)
 	@status=0; for t in $(TEST_BINS); do echo "== $$t"; ./$$t || status=1; done; \
 	echo "== python tests"; $(PYTHON) -m unittest discover -s tests -p 'test_*.py' -t . || status=1; exit $$status
 
-build/host/%: tests/%.c $(CORE_SRC) tests/test.h
+build/host/%: tests/%.c $(CORE_SRC) $(STORE_SRC) tests/test.h
 	@mkdir -p build/host
-	$(CC) $(CFLAGS) -o $@ $< $(CORE_SRC) $(LDLIBS)
+	$(CC) $(CFLAGS) -o $@ $< $(CORE_SRC) $(STORE_SRC) $(LDLIBS)
 
 clean:
 	rm -rf build
