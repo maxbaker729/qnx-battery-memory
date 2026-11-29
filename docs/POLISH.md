@@ -52,3 +52,10 @@ everything works. Each line: what, where, why it matters to a judge.
   the learner send its queries to the recorder by QNX message; with
   priority inheritance the query runs at the learner's priority (8), which
   is itself a nice QNX point for the video.
+
+## Driver screen (Task 11)
+- SQLite has no index on `cycle`; the learner's incremental query scans the
+  whole table (26 s rounds under load on the emulator). Add
+  `CREATE INDEX ON readings(cycle)` for SQLite.
+- The page says "Service due within a month" from the jumpy projection;
+  fix the projection first (see the learner section).
