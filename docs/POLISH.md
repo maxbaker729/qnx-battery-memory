@@ -1,0 +1,31 @@
+# Polish backlog
+
+Rough edges seen while building, kept for the improvement pass after
+everything works. Each line: what, where, why it matters to a judge.
+
+## The learner (Task 6, tune in Task 12)
+- "Months to service" jumps around on real data (B0005: 7.2 at cycle 21,
+  25.3 at 40, 3.1 at 59). NASA cells recover some capacity after long rests,
+  which throws off a 30-cycle straight-line fit. Try a longer window, a
+  robust fit, or ignoring recovery bumps. Judges will see this number first.
+- Drift watches heat per amp and charge time only. Capacity drift (sudden
+  drops, like B0041's) could be a third signal.
+- "Cycles per month = 25" is an assumption; label it on screen, or let the
+  driver set it.
+
+## Data (Task 2)
+- Converted CSVs are 281 MB; fine on the Mac, too big for the QNX guest's
+  58 MB data disk. Feed may need a binary or downsampled form on QNX.
+- B0007 dips below 2.0 V under load (24 under-voltage alerts): decide whether
+  that is a real alarm or the limit should allow load sag.
+
+## DuckDB port (Task 3)
+- The C API's `sel_t` clash: programs must include duckdb.h before system
+  headers on QNX. A cleaner upstream fix may rename or guard it; discuss in
+  the PR.
+- `qcc` itself is not usable with DuckDB's CMake (it checks for GNU/Clang in
+  23 places); a CMake patch accepting "QCC" would let QNX's own wrapper work.
+
+## Demo
+- B0005 runs clean; B0038 has a real over-temperature event (to 70 °C) to
+  show the guard firing.
