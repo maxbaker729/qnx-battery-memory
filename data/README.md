@@ -93,17 +93,16 @@ within 0.03 Ah on every discharge of B0005, B0006, B0007 and B0018.
 | B0007 | 170 | 1.89 → 1.43 | 2.2 V | never quite reaches 1.4 Ah: the "healthy" comparison |
 | B0018 | 134 | 1.86 → 1.34 | 2.5 V | a second full life |
 
-**For testing the learner later** (Task 12), with care:
+**Test on all 34** (Task 12). A real car meets every kind of battery, and
+results reported on all of them cannot be accused of cherry-picking. Each
+kind tests something different:
 
-- B0029–B0032: 43 °C, only 40 cycles. Useful for heat, not for full life.
-- B0042–B0048: 4 °C, 72–113 cycles. NASA notes discharges with very low
-  capacity it never explained.
-- B0025–B0028, B0033–B0036: other discharge currents and stop points.
-
-**Do not use:**
-
-- B0038–B0041: capacity jumps around from the first cycle (B0041 starts
-  at 0.06 Ah).
-- B0049–B0052: the test software crashed. B0050 has discharges with no
-  capacity recorded, and B0050 and B0052 lose 15,243 and 69,583 readings
-  to impossible voltages.
+- **Clean, full life** (B0005, B0006, B0007, B0018, B0042–B0048, B0053–B0056):
+  how many cycles before end of life the learner warns.
+- **Short or unusual runs** (B0025–B0036, the 43 °C group B0029–B0032):
+  the learner must say "still learning" or "can't tell", not guess.
+- **Erratic from the start** (B0038–B0041: B0041 starts at 0.06 Ah) and
+  **broken** (B0049–B0052: the test software crashed; B0050 and B0052 lose
+  15,243 and 69,583 readings to impossible voltages, B0050 has discharges
+  with no capacity recorded): in a car this is a faulty sensor, and the
+  right answer is to notice it, not to learn from it.
