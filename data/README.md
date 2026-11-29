@@ -12,9 +12,13 @@ NASA Prognostics Center of Excellence (PCoE), **Battery Data Set**:
   (209,708,670 bytes, last modified 18 Sep 2022, checked 2026-11-29)
 - Catalogue entry: <https://data.nasa.gov/dataset/li-ion-battery-aging-datasets>
 
-Lithium-ion cells rated 2 Ah, run through charge, discharge and
-impedance operations until they lost 30% of rated capacity (2 Ah to 1.4 Ah),
-NASA's end-of-life mark. Samples at roughly 10 Hz.
+34 lithium-ion cells rated 2 Ah (B0005 to B0056, in 9 test groups), run
+through charge, discharge and impedance operations. Charging is always
+1.5 A to 4.2 V, then 4.2 V until the current falls to 20 mA. Groups differ
+in discharge current (1, 2 or 4 A), cut-off voltage (2.0 to 2.7 V), ambient
+temperature (4, 24 or 43–44 °C) and when they stopped: most at 30% fade
+(1.4 Ah, NASA's end-of-life mark), some at 20% (1.6 Ah), one group when the
+test software crashed. Each group's README is inside the download.
 
 ## Licence and how we use it
 
@@ -54,10 +58,52 @@ needs it: `feed` reads the CSV.
 | `temp_c` | measured cell temperature, °C |
 
 NASA's rests between operations are not recorded, so `t_ms` jumps across
-them. Samples with NaN values, times that go backwards, or a missing column
-are dropped and counted; the converter prints the count per cell.
+them.
+
+## Cleaning
+
+The converter drops a sample, and counts it by reason, when:
+
+| reason | what it is | how often (2026-11-29 run) |
+|---|---|---|
+| charger spike | the first reading as the charger connects: −3.5 to −4.5 A during a charge | one per charge in B0005–B0040, none after |
+| implausible volts | outside 1.5–4.5 V: 0.003 V, 4.98 V, 8.39 V on a 4.2 V cell | 5 in each of B0005–7; thousands in B0050 and B0052 |
+| nan | a value is missing | 0–59 per cell |
+| backwards | time goes backwards or repeats | none in this data |
+| missing column | an operation lacks a field | none in this data |
+
+A current the wrong way under 0.1 A is sensor offset and is kept as `rest`.
+Readings down to 1.5 V are kept: NASA drained some cells to 2.0 V, and
+under load the voltage dips below the cut-off. Without the spike rule the
+guard would raise a false over-current alarm at almost every charge.
+
+Checks on the cleaned output (2026-11-29): `t_ms` strictly increases in
+every cell, no discharge row has positive current and no charge row negative.
+Capacity integrated from our CSV agrees with NASA's own `Capacity` field to
+within 0.03 Ah on every discharge of B0005, B0006, B0007 and B0018.
 
 ## Cells
 
-To be filled in after the first download: which cells the zip contains,
-cycles per cell, and the dropped counts.
+**Use these four** (24 °C, 2 A discharge, run to end of life):
+
+| cell | cycles | capacity first → last (NASA, Ah) | discharge cut-off | role |
+|---|---|---|---|---|
+| B0005 | 170 | 1.86 → 1.33 | 2.7 V | the demo battery |
+| B0006 | 170 | 2.04 → 1.19 | 2.5 V | fastest fade |
+| B0007 | 170 | 1.89 → 1.43 | 2.2 V | never quite reaches 1.4 Ah: the "healthy" comparison |
+| B0018 | 134 | 1.86 → 1.34 | 2.5 V | a second full life |
+
+**For testing the learner later** (Task 12), with care:
+
+- B0029–B0032: 43 °C, only 40 cycles. Useful for heat, not for full life.
+- B0042–B0048: 4 °C, 72–113 cycles. NASA notes discharges with very low
+  capacity it never explained.
+- B0025–B0028, B0033–B0036: other discharge currents and stop points.
+
+**Do not use:**
+
+- B0038–B0041: capacity jumps around from the first cycle (B0041 starts
+  at 0.06 Ah).
+- B0049–B0052: the test software crashed. B0050 has discharges with no
+  capacity recorded, and B0050 and B0052 lose 15,243 and 69,583 readings
+  to impossible voltages.

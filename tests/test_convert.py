@@ -86,5 +86,80 @@ class ConvertBadRows(unittest.TestCase):
         self.assertIn("5 rows, 4 dropped", proc.stderr)
 
 
+class ConvertTransients(unittest.TestCase):
+    """Lab artefacts in NASA's data (see data/README.md, "Cleaning")."""
+
+    def setUp(self):
+        self.out = tempfile.NamedTemporaryFile(suffix=".csv", delete=False).name
+        self.result = convert(os.path.join(FIX, "transients.json"), self.out)
+        self.rows = read_rows(self.out)
+
+    def tearDown(self):
+        os.unlink(self.out)
+
+    def test_glitches_and_charger_spikes_dropped(self):
+        # dropped: the -4.48 A spike when the charger connects, 8.39 V, 0.003 V
+        self.assertEqual(self.result, {"rows": 6, "dropped": 3})
+        self.assertEqual([int(r["t_ms"]) for r in self.rows],
+                         [20000, 40000, 50000, 3600000, 3610000, 3620000])
+
+    def test_small_wrong_way_current_is_rest(self):
+        self.assertEqual([r["phase"] for r in self.rows],
+                         ["charge", "rest", "charge", "discharge", "rest", "discharge"])
+
+    def test_deep_discharge_voltage_kept(self):
+        # NASA drained some cells to 2.0 V; 1.9 V under load is real
+        self.assertAlmostEqual(float(self.rows[-1]["volts"]), 1.9)
+
+    def test_reasons_on_stderr(self):
+        proc = subprocess.run(
+            [sys.executable, TOOL, os.path.join(FIX, "transients.json"), self.out],
+            capture_output=True, text=True)
+        self.assertIn("6 rows, 3 dropped", proc.stderr)
+        self.assertIn("implausible volts 2", proc.stderr)
+        self.assertIn("charger spike 1", proc.stderr)
+
+
+try:
+    import numpy as np
+    from scipy.io import savemat
+except ImportError:  # the system python has no scipy; .venv does
+    savemat = None
+
+
+@unittest.skipIf(savemat is None, "needs scipy (.venv/bin/python)")
+class LoadMat(unittest.TestCase):
+    def test_load_mat_scalar_field(self):
+        # NASA stores each discharge's Capacity as one number, not a list.
+        op = {"type": "discharge", "ambient_temperature": 24,
+              "time": np.array([2008, 4, 2, 15, 0, 0.0]),
+              "data": {"Time": np.array([0.0, 10.0]),
+                       "Voltage_measured": np.array([4.1, 3.9]),
+                       "Current_measured": np.array([-2.0, -2.0]),
+                       "Temperature_measured": np.array([26.0, 30.0]),
+                       "Capacity": 1.85}}
+        with tempfile.TemporaryDirectory() as d:
+            src = os.path.join(d, "B9999.mat")
+            # two operations, so scipy keeps the list (one would be squeezed too)
+            charge = dict(op, type="charge", time=np.array([2008, 4, 2, 13, 0, 0.0]),
+                          data={k: v for k, v in op["data"].items() if k != "Capacity"})
+            charge["data"]["Current_measured"] = np.array([1.5, 1.5])
+            savemat(src, {"B9999": {"cycle": np.array([charge, op], dtype=object)}})
+            out = os.path.join(d, "out.csv")
+            self.assertEqual(convert(src, out), {"rows": 4, "dropped": 0})
+
+    def test_load_mat_single_operation(self):
+        op = {"type": "charge", "time": np.array([2008, 4, 2, 13, 0, 0.0]),
+              "data": {"Time": np.array([0.0, 10.0]),
+                       "Voltage_measured": np.array([3.9, 4.0]),
+                       "Current_measured": np.array([1.5, 1.5]),
+                       "Temperature_measured": np.array([24.0, 25.0])}}
+        with tempfile.TemporaryDirectory() as d:
+            src = os.path.join(d, "B9998.mat")
+            savemat(src, {"B9998": {"cycle": np.array([op], dtype=object)}})
+            out = os.path.join(d, "out.csv")
+            self.assertEqual(convert(src, out), {"rows": 2, "dropped": 0})
+
+
 if __name__ == "__main__":
     unittest.main()
