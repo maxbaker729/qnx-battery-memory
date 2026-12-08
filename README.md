@@ -6,12 +6,12 @@ early, while a top-priority safety guard never misses its deadline.**
 
 | | |
 |---|---|
-| Video | *(link to come)* |
+| Video | [Battery Memory on YouTube (2:50)](https://youtu.be/xUyhw8MKkd4) |
 | Category | Automotive & Mobility |
 | Runs on | QNX SDP 8.0, QEMU `virt` aarch64le guest (QNX's own QEMU target) |
 | Toolchain | `qcc -Vgcc_ntoaarch64le` (GCC 12.2.0), from a linux/amd64 container |
 | Data | NASA PCoE Battery Data Set, 34 real lithium-ion cells (not in this repo; fetched from NASA) |
-| Companion entry | [DuckDB on QNX 8.0](../duckdb-qnx) — the analytics database ported for this; its storage backend passes the same tests on QNX, while the live pipeline still runs on SQLite |
+| Companion entry | [DuckDB on QNX 8.0](https://github.com/maxbaker729/duckdb-qnx) — the analytics database ported for this; its storage backend passes the same tests on QNX, while the live pipeline still runs on SQLite |
 | Tools | C11, QNX message passing, SQLite (from the QNX SDK), DuckDB (ported), Python for the data converter. Code written test-first with Claude Code (Anthropic's AI coding assistant); every part reviewed and explained by Max Baker. |
 
 ## What it does
