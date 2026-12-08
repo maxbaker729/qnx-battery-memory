@@ -11,3 +11,6 @@ data/cells/
 .venv/
 .superpowers/
 third_party/
+
+# internal planning notes: kept locally, not published
+docs/superpowers/
